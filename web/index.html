@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reductio</title>
+<style>
+  :root { color-scheme: light dark; --problem: #d33; --accepted: #2a2; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    font: 1.4rem/1.5 "STIX Two Math", "Cambria Math", "Latin Modern Math", Georgia, serif;
+    background: Canvas; color: CanvasText;
+  }
+  table { border-collapse: collapse; }
+  th { font-weight: normal; padding: 0 .15em; cursor: text; }
+  td { min-width: 1em; height: 1.6em; padding: 0 .15em; text-align: center; user-select: none; }
+  th, td { border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); }
+  thead th { border-bottom: 2px solid CanvasText; }
+  /* The verdict column sits outside the grid. */
+  th.verdict, tr > td:last-child, th:has(> input) { border: 0; }
+  td.cell { cursor: pointer; }
+  td.cell:hover, td.cell:focus { background: color-mix(in srgb, CanvasText 10%, transparent); outline: none; }
+  td.chosen { text-decoration: underline; text-underline-offset: .2em; }
+  td.crossed::after { content: "✗"; font-size: .7em; vertical-align: super; }
+  th.verdict { padding-left: .6em; border: 0; cursor: pointer; }
+  .problem { background: color-mix(in srgb, var(--problem) 25%, transparent); }
+  table.accepted { outline: 2px solid var(--accepted); outline-offset: .4em; }
+  caption { caption-side: bottom; padding-top: .8em; font-size: .7rem; text-align: left; white-space: pre-line; color: var(--problem); }
+  caption:empty { padding: 0; }
+  input { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid; outline: none; width: 22ch; text-align: center; }
+  input.error { border-color: var(--problem); }
+</style>
+</head>
+<body>
+<script type="module">
+  import { WASI, OpenFile, File, ConsoleStdout } from "./vendor/browser_wasi_shim/index.js";
+  import jsffi from "./ghc_wasm_jsffi.js";
+
+  const wasi = new WASI([], [], [
+    new OpenFile(new File([])),
+    ConsoleStdout.lineBuffered((line) => console.log(line)),
+    ConsoleStdout.lineBuffered((line) => console.warn(line)),
+  ]);
+  const exports = {};
+  const { instance } = await WebAssembly.instantiateStreaming(fetch("app.wasm"), {
+    wasi_snapshot_preview1: wasi.wasiImport,
+    ghc_wasm_jsffi: jsffi(exports),
+  });
+  Object.assign(exports, instance.exports);
+  wasi.initialize(instance);
+  await instance.exports.hs_start();
+</script>
+</body>
+</html>

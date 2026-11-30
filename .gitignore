@@ -1,2 +1,4 @@
 dist-newstyle/
+web/*.wasm
+web/ghc_wasm_jsffi.js
 cabal.project.local

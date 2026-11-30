@@ -1,0 +1,2 @@
+-- Builds the browser UI with the GHC wasm backend; see build-web.sh.
+packages: . app
