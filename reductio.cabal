@@ -1,0 +1,26 @@
+cabal-version:      3.0
+name:               reductio
+version:            0.1.0.0
+
+common shared
+  default-language: Haskell2010
+  ghc-options:      -Wall -Wcompat
+
+library
+  import:           shared
+  hs-source-dirs:   src
+  exposed-modules:  Reductio.Connective
+                    Reductio.Formula
+                    Reductio.Layout
+                    Reductio.Forcing
+                    Reductio.Check
+                    Reductio.Feedback
+  build-depends:    base >=4.18 && <5, containers >=0.6 && <0.9
+
+test-suite spec
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Spec.hs
+  other-modules:    Notation, Builder, Cases, Properties
+  build-depends:    base, containers, QuickCheck >=2.14 && <2.17, reductio
