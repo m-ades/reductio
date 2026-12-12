@@ -16,6 +16,7 @@ module Reductio.Formula
   , renderFormula
   , renderTask
   , variables
+  , parts
   , subformulas
   , evaluate
   , valueUnder
@@ -271,13 +272,17 @@ renderTask task = unwords (concatMap printed (statements task))
 variables :: Formula -> [Char]
 variables formula = Set.toAscList (Set.fromList [v | Variable v <- subformulas formula])
 
+-- | The formula's immediate parts.
+parts :: Formula -> [Formula]
+parts (Variable _) = []
+parts (Unary _ part) = [part]
+parts (Binary _ left right) = [left, right]
+
 -- | The formula and every formula inside it, each once.
 subformulas :: Formula -> [Formula]
 subformulas formula = nub (go formula)
   where
-    go f@(Variable _) = [f]
-    go f@(Unary _ part) = f : go part
-    go f@(Binary _ left right) = f : go left ++ go right
+    go f = f : concatMap go (parts f)
 
 -- | The formula's value under the given variable values.
 evaluate :: (Char -> Bool) -> Formula -> Bool
