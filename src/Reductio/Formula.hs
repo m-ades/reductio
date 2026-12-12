@@ -11,6 +11,8 @@ module Reductio.Formula
   , Symbol (..)
   , formulaSymbols
   , separatorBefore
+  , statementSeparator
+  , conclusionSeparator
   , renderFormula
   , renderTask
   , variables
@@ -148,7 +150,7 @@ tokenize = go 0
       | otherwise = case find (\(spelling, _) -> spelling `isPrefixOf` text) spellings of
           Just (spelling, token) ->
             (Located offset token :) <$> go (offset + length spelling) (drop (length spelling) text)
-          Nothing -> Left (ParseError offset ("unexpected " ++ [c]))
+          Nothing -> Left (ParseError offset ("Use a capital letter, a connective or a bracket here, not " ++ [c] ++ "."))
 
 -- | Splits at statement separators. Each piece carries the offset to blame if
 -- it is empty: the separator after it.
@@ -165,8 +167,8 @@ parseStatement (blame, tokens) = do
   (formula, rest) <- expression blame 0 tokens
   case rest of
     [] -> Right formula
-    Located offset (CloseToken _) : _ -> Left (ParseError offset "this bracket was never opened")
-    Located offset _ : _ -> Left (ParseError offset "expected a connective here")
+    Located offset (CloseToken _) : _ -> Left (ParseError offset "Remove this bracket or open it earlier.")
+    Located offset _ : _ -> Left (ParseError offset "Add a connective here.")
 
 -- | The longest leading formula whose top-level connectives have precedence
 -- @loosest@ or more. Blames @blame@ if the tokens run out.
@@ -179,7 +181,7 @@ expression blame loosest tokens = do
       Located offset (BinaryToken c) : afterConnective
         | binaryPrecedence c >= loosest ->
             if previous == Just (binaryPrecedence c)
-              then Left (ParseError offset "add brackets to show which connective is the main one")
+              then Left (ParseError offset "Add brackets to show which connective is the main one.")
               else do
                 (right, rest') <- expression blame (binaryPrecedence c + 1) afterConnective
                 extend (Binary c left right) (Just (binaryPrecedence c)) rest'
@@ -196,10 +198,10 @@ operand blame tokens = case tokens of
     (inside, rest') <- expression blame 0 rest
     case rest' of
       Located _ (CloseToken close) : rest'' | (open, close) `elem` brackets -> Right (inside, rest'')
-      Located other _ : _ -> Left (ParseError other "expected a closing bracket here")
-      [] -> Left (ParseError offset "this bracket is never closed")
-  Located offset _ : _ -> Left (ParseError offset "expected a letter, ~ or a bracket here")
-  [] -> Left (ParseError blame "a formula is missing here")
+      Located other _ : _ -> Left (ParseError other "Add a connective or a closing bracket here.")
+      [] -> Left (ParseError offset "Close this bracket.")
+  Located offset _ : _ -> Left (ParseError offset "Add a capital letter, ~ or a bracket here.")
+  [] -> Left (ParseError blame "Add a formula here.")
 
 ------------------------------------------------------------------------------
 -- Printing

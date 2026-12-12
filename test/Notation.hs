@@ -49,7 +49,7 @@ taskOf text = either (error . show) id (parseTask text)
 
 -- | The task's cells in printed order.
 cellsOf :: Task -> [Cell]
-cellsOf task = [cell | Column _ (Just cell) <- columns task]
+cellsOf task = [cell | Column _ _ (Just cell) <- columns task]
 
 -- | The nth cell of the task, counting from 1.
 cellNumber :: String -> Int -> Cell

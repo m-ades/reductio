@@ -23,24 +23,21 @@ data Cell = Cell
   }
   deriving (Eq, Ord, Show)
 
--- | A printed symbol and its cell. Brackets and separators have none.
+-- | A printed symbol, its cell, and the separator printed before it.
 data Column = Column
-  { columnText :: String
+  { columnSeparator :: Maybe String
+  , columnText :: String
   , columnCell :: Maybe Cell
+  -- ^ Brackets have none.
   }
   deriving (Eq, Show)
 
--- | The task's symbols, in the order 'renderTask' prints them.
+-- | The task's symbols, in the order 'renderTask' prints them. Separators
+-- aren't columns: each one belongs to the symbol after it.
 columns :: Task -> [Column]
 columns task = zipWith column [0 ..] (concatMap printed (statements task))
   where
     printed (statement, formula) =
-      separator statement ++ [(Just statement, symbol) | symbol <- formulaSymbols formula]
-    separator statement = case separatorBefore statement of
-      Just text -> [(Nothing, Symbol text Nothing)]
-      Nothing -> []
-    column position (statement, symbol) = Column (symbolText symbol) cell
-      where
-        cell = case (statement, symbolFormula symbol) of
-          (Just s, Just formula) -> Just (Cell position s (symbolText symbol) formula)
-          _ -> Nothing
+      zip3 (repeat statement) (separatorBefore statement : repeat Nothing) (formulaSymbols formula)
+    column position (statement, separator, symbol) =
+      Column separator (symbolText symbol) (Cell position statement (symbolText symbol) <$> symbolFormula symbol)

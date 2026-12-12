@@ -45,8 +45,8 @@ cases =
     , attempt story2 Open ["T T T F T T t F f", ". T . . T . f F t", ". T . . T . f F f"]
     , Accept
     )
-  , ("story 2, one line branching on A", attempt story2 Open ["T T T F T t T F F"], Accept)
-  , ("story 2, one line branching on the conclusion", attempt story2 Open ["T T T F T T t F f"], Accept)
+  , ("story 2, one line, a trial value for A", attempt story2 Open ["T T T F T t T F F"], Accept)
+  , ("story 2, one line, a trial value for the conclusion", attempt story2 Open ["T T T F T T t F f"], Accept)
   , ("story 2 called valid", attempt story2 Closed ["T T T F T t T F F"], RejectWith [NotClosed 1])
   , ( "story 2, guesses not marked as choices"
     , attempt story2 Open ["T T T F T T T F F"]
@@ -72,9 +72,9 @@ cases =
     , attempt affirming Open ["F T T T Fx"]
     , RejectWith [CrossWithoutContradiction 1 (cellNumber affirming 5), NoOpenLine]
     )
-  , ("chain, both branches", attempt chain Closed [chainTrue, chainFalse], Accept)
+  , ("chain, both cases", attempt chain Closed [chainTrue, chainFalse], Accept)
   , ("chain, lines in the other order", attempt chain Closed [chainFalse, chainTrue], Accept)
-  , ( "chain, missing branch"
+  , ( "chain, missing case"
     , attempt chain Closed [chainTrue]
     , RejectWith [MissingCase (Map.fromList [('A', False)])]
     )
@@ -90,7 +90,7 @@ cases =
     , attempt nestedDisjunction Closed ["t T f T .", "t T t T .", "f T t T ."]
     , RejectWith [MissingCase (Map.fromList [('A', False), ('B', False)])]
     )
-  , ( "branching on a compound"
+  , ( "a trial value for a compound"
     , attempt biconditional Closed ["F Tx T F t T F T F F", "T Tx F T f F F F T T"]
     , Accept
     )
@@ -128,8 +128,8 @@ cases =
     , attempt choiceSet Open ["T T F T t F T T"]
     , RejectWith [UnmarkedContradiction 1 (cellNumber choiceSet 5)]
     )
-  , ("a consistent set, branching on A", attempt consistent Open ["t T F F T F T T F F"], Accept)
-  , ("a consistent set, branching on C", attempt consistent Open ["T T F F T f T T F F"], Accept)
+  , ("a consistent set, a trial value for A", attempt consistent Open ["t T F F T F T T F F"], Accept)
+  , ("a consistent set, a trial value for C", attempt consistent Open ["T T F F T f T T F F"], Accept)
   , ( "a consistent set, guess not marked as a choice"
     , attempt consistent Open ["T T F F T F T T F F"]
     , RejectWith [NotForced 1 (cellNumber consistent 1) True]
@@ -141,8 +141,8 @@ cases =
     , attempt inconsistent Open ["F T T T T T T F T T Tx T T F"]
     , RejectWith [NoOpenLine]
     )
-  , ("an inconsistent set, both branches", attempt inconsistentByCases Closed [byCasesTrue, byCasesFalse], Accept)
-  , ( "an inconsistent set, missing branch"
+  , ("an inconsistent set, both cases", attempt inconsistentByCases Closed [byCasesTrue, byCasesFalse], Accept)
+  , ( "an inconsistent set, missing case"
     , attempt inconsistentByCases Closed [byCasesTrue]
     , RejectWith [MissingCase (Map.fromList [('A', False)])]
     )

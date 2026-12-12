@@ -1,9 +1,9 @@
 {-|
   Checks an indirect truth table. Every line assumes the premises T and the
   conclusion F, or every statement T. The user works out what that forces,
-  branches where nothing more follows, and marks ✗ where a line contradicts
-  itself. An open line with every letter set shows invalid or consistent.
-  Closed lines that cover every case show valid or inconsistent.
+  tries a value where nothing more follows, and marks ✗ where a line
+  contradicts itself. An open line with every letter set shows invalid or
+  consistent. Closed lines that cover every case show valid or inconsistent.
 
   A correct table writes only forced values, puts each ✗ under a value at a
   real contradiction, and gives a verdict its lines support. Only the Tasks
@@ -37,7 +37,7 @@ import Reductio.Layout
 data Verdict = Closed | Open
   deriving (Eq, Show)
 
--- | A value in a cell: worked out, or chosen as a branch.
+-- | A value in a cell: worked out, or a trial value.
 data Mark = Written Bool | Chosen Bool
   deriving (Eq, Show)
 
@@ -119,10 +119,10 @@ assumedValue (Member _) = True
 
 -- | The verdict's name in the task.
 verdictName :: Task -> Verdict -> String
-verdictName (Validity _) Closed = "valid"
-verdictName (Validity _) Open = "invalid"
-verdictName (Consistency _) Closed = "inconsistent"
-verdictName (Consistency _) Open = "consistent"
+verdictName (Validity _) Closed = "Valid"
+verdictName (Validity _) Open = "Invalid"
+verdictName (Consistency _) Closed = "Inconsistent"
+verdictName (Consistency _) Open = "Consistent"
 
 ------------------------------------------------------------------------------
 -- Lines
@@ -135,7 +135,7 @@ data LineCheck = LineCheck
   , checkClosed :: Bool
   -- ^ Whether the line has a ✗.
   , checkChoices :: [Fact]
-  -- ^ The line's branch choices, in table order.
+  -- ^ The line's trial values, in table order.
   , checkRowProblems :: [Problem]
   -- ^ Why the line's letters aren't a row that meets its assumptions and
   -- choices. Empty if they are.
