@@ -1,10 +1,11 @@
 # Reductio: an indirect truth table checker
 
 **Reductio** is a Hurley-style, web-based indirect truth table checker written
-in Haskell. You type an argument or a set of statements, fill in the table, and
-choose a verdict: valid or invalid for an argument, consistent or inconsistent
-for a set. Reductio says whether the work is correct. If it isn't, Reductio
-points to the cell, line, or missing case and says why. 
+in Haskell and retrofitted to Fitch notation. You type an argument or a set of
+statements, fill in the table, and choose a verdict: valid or invalid for an
+argument, consistent or inconsistent for a set. Reductio says whether the work
+is correct. If it isn't, Reductio points to the cell, line, or missing case and
+says why. 
 
 ## Build
 

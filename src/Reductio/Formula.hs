@@ -66,7 +66,7 @@ data ParseError = ParseError
   }
   deriving (Eq, Show)
 
--- | What prints before the statement: @//@ before the conclusion, @/@ before
+-- | What prints before the statement: @∴@ before the conclusion, @,@ before
 -- any other but the first.
 separatorBefore :: Statement -> Maybe String
 separatorBefore (Premise 1) = Nothing
@@ -75,16 +75,16 @@ separatorBefore Conclusion = Just conclusionSeparator
 separatorBefore _ = Just statementSeparator
 
 statementSeparator :: String
-statementSeparator = "/"
+statementSeparator = ","
 
 conclusionSeparator :: String
-conclusionSeparator = "//"
+conclusionSeparator = "∴"
 
 statementSeparatorAlternatives :: [String]
-statementSeparatorAlternatives = [","]
+statementSeparatorAlternatives = ["/"]
 
 conclusionSeparatorAlternatives :: [String]
-conclusionSeparatorAlternatives = ["∴", "⊢"]
+conclusionSeparatorAlternatives = ["//", "⊢"]
 
 -- | The brackets at a depth, counted from the inside: (), then [], then {}.
 bracketPair :: Int -> (Char, Char)
@@ -99,7 +99,7 @@ brackets = map bracketPair [0, 1, 2]
 ------------------------------------------------------------------------------
 -- Parsing
 
--- | Parses Hurley's notation. @A ∨ B / ~A@ is a set. @A ⊃ B / A // B@ is an
+-- | Parses a task. @A ∨ B, ¬A@ is a set. @A → B, A ∴ B@ is an
 -- argument. Any spelling from "Reductio.Connective" works, and any brackets
 -- at any depth.
 parseTask :: String -> Either ParseError Task
@@ -201,7 +201,7 @@ operand blame tokens = case tokens of
       Located _ (CloseToken close) : rest'' | (open, close) `elem` brackets -> Right (inside, rest'')
       Located other _ : _ -> Left (ParseError other "Add a connective or a closing bracket here.")
       [] -> Left (ParseError offset "Close this bracket.")
-  Located offset _ : _ -> Left (ParseError offset "Add a capital letter, ~ or a bracket here.")
+  Located offset _ : _ -> Left (ParseError offset "Add a capital letter, ¬ or a bracket here.")
   [] -> Left (ParseError blame "Add a formula here.")
 
 ------------------------------------------------------------------------------
@@ -215,7 +215,7 @@ data Symbol = Symbol
   }
   deriving (Eq, Show)
 
--- | The formula as Hurley prints it, symbol by symbol, without outer brackets.
+-- | The formula as printed, symbol by symbol, without outer brackets.
 -- Parsing the text gives the formula back.
 formulaSymbols :: Formula -> [Symbol]
 formulaSymbols formula@(Variable v) = [Symbol [v] (Just formula)]
@@ -250,20 +250,21 @@ depthAsPart parent part
   | needsBrackets parent part = bracketDepth part + 1
   | otherwise = bracketDepth part
 
--- | The formula on one line, such as @~(A • B) ⊃ C@.
+-- | The formula on one line, such as @¬(A ∧ B) → C@.
 renderFormula :: Formula -> String
 renderFormula formula = concatMap spaced (formulaSymbols formula)
   where
     spaced (Symbol text (Just (Binary _ _ _))) = " " ++ text ++ " "
     spaced (Symbol text _) = text
 
--- | The task on one line, such as @A ⊃ B / A // B@. 'parseTask' reads it back.
+-- | The task on one line, such as @A → B, A ∴ B@. 'parseTask' reads it back.
 renderTask :: Task -> String
-renderTask task = unwords (concatMap printed (statements task))
+renderTask task = concatMap printed (statements task)
   where
     printed (statement, formula) = case separatorBefore statement of
-      Just separator -> [separator, renderFormula formula]
-      Nothing -> [renderFormula formula]
+      Just separator | separator == statementSeparator -> separator ++ " " ++ renderFormula formula
+      Just separator -> " " ++ separator ++ " " ++ renderFormula formula
+      Nothing -> renderFormula formula
 
 ------------------------------------------------------------------------------
 -- Structure and truth

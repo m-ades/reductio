@@ -304,16 +304,16 @@ firstTask = Validity (Argument [Binary Or a b, Binary Iff a b] (Binary And b a))
 explanation :: Term -> [MisoString]
 explanation TrialValues =
   [ "A \"trial\" value is one you pick when nothing forces it."
-  , "For example, if A • B is false, A could be T or F."
+  , "For example, if A ∧ B is false, A could be T or F."
   , "Give A a trial value: T on one line, F on another."
   ]
 explanation Contradictions =
   [ "A contradiction is a cell the line forces to be both T and F."
-  , "For example, a line where A ⊃ B and A are true but B is false has a contradiction at B."
+  , "For example, a line where A → B and A are true but B is false has a contradiction at B."
   , "Write T or F in that cell and mark it ✗."
   ]
 
--- | A button for each connective, as the printer writes it. A click types its symbol into the box.
+-- | A button for each connective, and one for the conclusion separator, as the printer writes them. A click types its symbol into the box.
 connectiveButtons :: View () () Model Action
 connectiveButtons =
   div_ [class_ "connectives", role_ "group", aria_ "label" "Connectives"] [button_ [onClick (InsertSymbol symbol)] [text symbol] | symbol <- symbols]
@@ -321,6 +321,7 @@ connectiveButtons =
     symbols =
       [ms (unarySymbol c) | c <- [minBound .. maxBound]]
         ++ [ms (binarySymbol c) | c <- [minBound .. maxBound]]
+        ++ [ms conclusionSeparator]
 
 -- | The table, its line buttons and tools, the verdicts, and the result of checking the table against the verdict.
 worksheet :: Model -> [View () () Model Action]
