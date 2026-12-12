@@ -166,21 +166,39 @@ checkLine task number entries =
     -- contradiction's second side.
     guards = [Fact (cellFormula cell) value | (cell, Entry (Just (Written value)) False) <- filled]
     runs = follow (Givens givens) (Guards guards)
-    problemsOn run = concatMap (cellProblems run (marksContradiction run)) filled
+    problemsOn run = concatMap (cellProblems run (unmarkedContradictions run)) filled
     marksContradiction run = or [contradicted run cell | (cell, Entry _ True) <- filled]
     contradicted run cell = isJust (runContradiction (cellFormula cell) run)
-    -- Flag an unmarked contradiction only where the user wrote its second
-    -- value or put a ✗ elsewhere. An unfinished line may hide others.
-    cellProblems run marked (cell, Entry mark crossed) =
+    -- The values written at the cell's connective, and at the one it is part
+    -- of in its statement, give its formula the other value.
+    clashesAsWritten cell value = or [runContradiction formula run == Just (not value) | run <- NonEmpty.toList asWritten]
+      where
+        formula = cellFormula cell
+        asWritten = follow (Givens (Fact formula value : nearby)) (Guards [])
+        statementFormulas = maybe [] subformulas (lookup (cellStatement cell) (statements task))
+        wholes = [whole | whole <- statementFormulas, formula `elem` parts whole] -- a letter's other statements show their own clashes
+        neighbours = formula : parts formula ++ wholes ++ concatMap parts wholes
+        written = [Fact (cellFormula other) (markValue mark) | (other, Entry (Just mark) _) <- filled, other /= cell]
+        nearby = [fact | fact@(Fact near _) <- assumptions task ++ written, near `elem` neighbours]
+    {-
+      The written cells to flag when no ✗ marks a contradiction. With a ✗
+      elsewhere, every contradiction. Without one, the values written on a
+      second side, or else the values that clash as written. An unfinished
+      line may hide others in its blank cells.
+    -}
+    unmarkedContradictions run
+      | marksContradiction run = []
+      | closed = map fst contradictions
+      | null secondSides = [cell | (cell, value) <- contradictions, clashesAsWritten cell value]
+      | otherwise = secondSides
+      where
+        contradictions = [(cell, markValue mark) | (cell, Entry (Just mark) _) <- filled, contradicted run cell]
+        secondSides = [cell | (cell, value) <- contradictions, runValue (cellFormula cell) run /= Just value]
+    cellProblems run unmarked (cell, Entry mark crossed) =
       maybe [] (markProblems run cell) mark
         ++ [CrossWithoutValue number cell | crossed, isNothing mark] -- else a ✗ alone closes any line whose assumptions clash
         ++ [CrossWithoutContradiction number cell | crossed, isJust mark, not (contradicted run cell)]
-        ++ [ UnmarkedContradiction number cell
-           | not marked
-           , Just value <- [markValue <$> mark]
-           , contradicted run cell
-           , closed || runValue (cellFormula cell) run /= Just value
-           ]
+        ++ [UnmarkedContradiction number cell | cell `elem` unmarked]
     markProblems run cell mark
       | Chosen _ <- mark, againstAssumption formula value = [AgainstAssumption number cell value] -- the assumption leaves no case to choose
       | runValue formula run == Just value = []

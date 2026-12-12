@@ -30,6 +30,7 @@ runCase (name, attempt, expectation) = do
         (Accept, Accepted) -> True
         (Reject, Rejected _) -> True
         (RejectWith wanted, Rejected found) -> all (`elem` NonEmpty.toList found) wanted
+        (RejectExactly wanted, Rejected found) -> NonEmpty.toList found == wanted
         _ -> False
   unless ok $ do
     putStrLn ("FAIL: " ++ name)

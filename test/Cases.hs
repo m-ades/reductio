@@ -8,7 +8,8 @@ import Reductio.Formula
 import Notation
 
 -- | What checking a case must give. 'RejectWith' problems must all be reported.
-data Expectation = Accept | Reject | RejectWith [Problem]
+-- 'RejectExactly' problems must be all that is reported, in order.
+data Expectation = Accept | Reject | RejectWith [Problem] | RejectExactly [Problem]
 
 story1, story2, story3, modusPonens, affirming, chain, biconditional, disjunction, nestedDisjunction :: String
 story1 = "A ⊃ (B ∨ C) / B ⊃ C // A ⊃ C"
@@ -22,12 +23,13 @@ disjunction = "A ∨ B // A"
 nestedDisjunction = "(A ∨ B) ∨ C"
 
 -- Sets of statements, tested for consistency.
-consistent, inconsistent, inconsistentByCases, forcedSet, choiceSet :: String
+consistent, inconsistent, inconsistentByCases, forcedSet, choiceSet, trialSet :: String
 consistent = "A ∨ B / B ⊃ C / ~(A • C)"
 inconsistent = "A ∨ B / B ⊃ (C ∨ A) / C ⊃ ~B / ~A"
 inconsistentByCases = "A ≡ B / A ∨ B / ~A ∨ ~B"
 forcedSet = "A ∨ B / ~A"
 choiceSet = "A / ~B / (A • B) ∨ A"
+trialSet = "A ∨ B / A ≡ B"
 
 cases :: [(String, Attempt, Expectation)]
 cases =
@@ -128,6 +130,15 @@ cases =
     , attempt choiceSet Open ["T T F T t F T T"]
     , RejectWith [UnmarkedContradiction 1 (cellNumber choiceSet 5)]
     )
+  , ( "a line that clashes as written, beside an open line"
+    , attempt trialSet Open ["T T T t T T", "F T F f T F"]
+    , RejectExactly [UnmarkedContradiction 2 (cellNumber trialSet n) | n <- [1, 2, 3]]
+    )
+  , ( "a line that clashes as written, called inconsistent"
+    , attempt trialSet Closed ["T T T t T T", "F T F f T F"]
+    , RejectWith [UnmarkedContradiction 2 (cellNumber trialSet 2), NotClosed 1, NotClosed 2]
+    )
+  , ("a line that clashes as written, with ✗", attempt trialSet Open ["T T T t T T", "F T Fx f T F"], Accept)
   , ("a consistent set, a trial value for A", attempt consistent Open ["t T F F T F T T F F"], Accept)
   , ("a consistent set, a trial value for C", attempt consistent Open ["T T F F T f T T F F"], Accept)
   , ( "a consistent set, guess not marked as a choice"
