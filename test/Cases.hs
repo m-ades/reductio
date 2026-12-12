@@ -11,7 +11,7 @@ import Notation
 -- 'RejectExactly' problems must be all that is reported, in order.
 data Expectation = Accept | Reject | RejectWith [Problem] | RejectExactly [Problem]
 
-story1, story2, story3, modusPonens, affirming, chain, biconditional, disjunction, nestedDisjunction :: String
+story1, story2, story3, modusPonens, affirming, chain, biconditional, disjunction, nestedDisjunction, trials :: String
 story1 = "A ⊃ (B ∨ C) / B ⊃ C // A ⊃ C"
 story2 = "A ⊃ B / C ∨ A // B • C"
 story3 = "A ⊃ B / B ⊃ C / A • ~C // D"
@@ -21,6 +21,7 @@ chain = "A ≡ B / B ≡ C // A ≡ C"
 biconditional = "A ≡ B // (A ⊃ B) • (B ⊃ A)"
 disjunction = "A ∨ B // A"
 nestedDisjunction = "(A ∨ B) ∨ C"
+trials = "A ∨ B / A ≡ B // B • A"
 
 -- Sets of statements, tested for consistency.
 consistent, inconsistent, inconsistentByCases, forcedSet, choiceSet, trialSet :: String
@@ -73,6 +74,10 @@ cases =
   , ( "✗ where nothing conflicts"
     , attempt affirming Open ["F T T T Fx"]
     , RejectWith [CrossWithoutContradiction 1 (cellNumber affirming 5), NoOpenLine]
+    )
+  , ( "an unmarked trial value is blamed, not the ✗ that follows from it"
+    , attempt trials Closed ["T T . t T T T Fx T", "F Tx F F T F F F F"]
+    , RejectExactly [NotForced 2 (cellNumber trials n) False | n <- [1, 3, 4, 6, 7, 9]]
     )
   , ("chain, both cases", attempt chain Closed [chainTrue, chainFalse], Accept)
   , ("chain, lines in the other order", attempt chain Closed [chainFalse, chainTrue], Accept)

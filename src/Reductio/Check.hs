@@ -70,7 +70,8 @@ data Problem
     NotForced Int Cell Bool
   | -- | The value contradicts what the line assumes.
     AgainstAssumption Int Cell Bool
-  | -- | The ✗ sits where the line doesn't contradict itself.
+  | -- | The ✗ sits where the line doesn't contradict itself. Reported only
+    -- if its values agree as written or nothing else on the line is wrong.
     CrossWithoutContradiction Int Cell
   | -- | The ✗ sits on a blank cell.
     CrossWithoutValue Int Cell
@@ -166,7 +167,19 @@ checkLine task number entries =
     -- contradiction's second side.
     guards = [Fact (cellFormula cell) value | (cell, Entry (Just (Written value)) False) <- filled]
     runs = follow (Givens givens) (Guards guards)
-    problemsOn run = concatMap (cellProblems run (unmarkedContradictions run)) filled
+    problemsOn run = concat [cellProblems run unmarked cell ++ crossProblems cell | cell <- filled]
+      where
+        unmarked = unmarkedContradictions run
+        otherProblems = concatMap (cellProblems run unmarked) filled
+        -- A ✗ whose values clash as written is right as written. The wrong
+        -- value that made the clash is reported instead.
+        crossProblems (cell, Entry mark crossed) =
+          [ CrossWithoutContradiction number cell
+          | crossed
+          , Just value <- [markValue <$> mark]
+          , not (contradicted run cell)
+          , null otherProblems || not (clashesAsWritten cell value)
+          ]
     marksContradiction run = or [contradicted run cell | (cell, Entry _ True) <- filled]
     contradicted run cell = isJust (runContradiction (cellFormula cell) run)
     -- The values written at the cell's connective, and at the one it is part
@@ -197,7 +210,6 @@ checkLine task number entries =
     cellProblems run unmarked (cell, Entry mark crossed) =
       maybe [] (markProblems run cell) mark
         ++ [CrossWithoutValue number cell | crossed, isNothing mark] -- else a ✗ alone closes any line whose assumptions clash
-        ++ [CrossWithoutContradiction number cell | crossed, isJust mark, not (contradicted run cell)]
         ++ [UnmarkedContradiction number cell | cell `elem` unmarked]
     markProblems run cell mark
       | Chosen _ <- mark, againstAssumption formula value = [AgainstAssumption number cell value] -- the assumption leaves no case to choose
