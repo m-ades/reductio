@@ -211,7 +211,7 @@ showTable table =
   unlines $
     [row pad (pad . columnText) ++ "   (" ++ show (attemptVerdict table) ++ ")"]
       ++ [row (const (pad "")) (tokenFor line) | line <- attemptLines table]
-      ++ map (("  " ++) . sentence . describe) (problemsOf (check table))
+      ++ map (("  " ++) . sentence . describe task) (problemsOf (check table))
   where
     task = attemptTask table
     -- A separator gets a slot of its own: its text in the header, blank in a line.

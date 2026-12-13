@@ -378,7 +378,7 @@ worksheet model =
     problemLine (_, description) =
       [strong_ [] [text (ms (placeName description))], text (ms (reason description ++ "\n"))] -- the paragraph's pre-line style breaks the line at the \n
     feedback = case result of
-      Just (Rejected problems) -> [(locate problem, describe problem) | problem <- toList problems]
+      Just (Rejected problems) -> [(locate problem, describe (task model) problem) | problem <- toList problems]
       _ -> []
     -- Problems at a place, shown in red and as a tooltip.
     messagesAt location = [sentence description | (place, description) <- feedback, place == location]

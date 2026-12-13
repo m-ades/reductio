@@ -24,11 +24,12 @@ data Description = Description
   , reason :: String -- ^ The rest of the sentence, which says what's wrong: ": F isn't forced by anything."
   }
 
--- | Where the problem is and what's wrong.
-describe :: Problem -> Description
-describe problem = case problem of
+-- | Where the problem is in a table for the task, and what's wrong.
+describe :: Task -> Problem -> Description
+describe task problem = case problem of
   NotForced line cell value -> at (cellName line cell) (truth value ++ " isn't forced by anything.")
-  AgainstAssumption line cell value -> at (cellName line cell) ("the line assumes " ++ truth (not value) ++ " here.")
+  AgainstAssumption line cell value ->
+    at (cellName line cell) (sameAs cell ++ "every line must set " ++ assumptionsName task ++ ", so write " ++ truth (not value) ++ " here.")
   CrossWithoutContradiction line cell -> at (cellName line cell) "✗ marked, but nothing forces a clash here."
   CrossWithoutValue line cell -> at (cellName line cell) "✗ marked on a blank cell, so write a value here."
   UnmarkedContradiction line cell -> at (cellName line cell) "the line contradicts itself here, so mark it with ✗."
@@ -44,6 +45,13 @@ describe problem = case problem of
   where
     at name rest = Description name (": " ++ rest)
     unplaced whole = Description "" whole
+    -- Names the statement the cell's formula is, when it isn't the cell's own: "B is the conclusion, and ".
+    sameAs cell = case [statement | (statement, formula) <- statements task, formula == cellFormula cell] of
+      matches | cellStatement cell `elem` matches -> ""
+      statement : _ -> renderFormula (cellFormula cell) ++ " is " ++ inSentence statement ++ ", and "
+      [] -> ""
+    inSentence Conclusion = "the conclusion"
+    inSentence statement = statementName statement
 
 -- | The whole sentence, as plain text.
 sentence :: Description -> String

@@ -36,5 +36,5 @@ runCase (name, attempt, expectation) = do
     putStrLn ("FAIL: " ++ name)
     case result of
       Accepted -> putStrLn "  accepted"
-      Rejected problems -> mapM_ (putStrLn . ("  " ++) . sentence . describe) (NonEmpty.toList problems)
+      Rejected problems -> mapM_ (putStrLn . ("  " ++) . sentence . describe (attemptTask attempt)) (NonEmpty.toList problems)
   pure ok

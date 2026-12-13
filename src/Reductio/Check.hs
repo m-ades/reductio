@@ -12,6 +12,7 @@
 module Reductio.Check
   ( Verdict (..)
   , verdictName
+  , assumptionsName
   , Mark (..)
   , markValue
   , Entry (..)
@@ -117,6 +118,12 @@ assumedValue :: Statement -> Bool
 assumedValue (Premise _) = True
 assumedValue Conclusion = False
 assumedValue (Member _) = True
+
+-- | What every line assumes, in words that follow "set": "the premises true
+-- and the conclusion false".
+assumptionsName :: Task -> String
+assumptionsName (Validity _) = "the premises true and the conclusion false"
+assumptionsName (Consistency _) = "every statement true"
 
 -- | The verdict's name in the task.
 verdictName :: Task -> Verdict -> String
