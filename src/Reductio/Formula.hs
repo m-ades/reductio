@@ -6,6 +6,7 @@ module Reductio.Formula
   , Task (..)
   , Statement (..)
   , statements
+  , statementName
   , ParseError (..)
   , parseTask
   , Symbol (..)
@@ -22,8 +23,9 @@ module Reductio.Formula
   , valueUnder
   ) where
 
-import Data.Char (isAsciiUpper, isSpace)
+import Data.Char (isAsciiUpper, isSpace, toUpper)
 import Data.List (find, isPrefixOf, nub, sortOn)
+import Data.Maybe (mapMaybe)
 import qualified Data.Set as Set
 import Reductio.Connective
 
@@ -66,6 +68,12 @@ data ParseError = ParseError
   }
   deriving (Eq, Show)
 
+-- | The statement's name: "premise 2", "conclusion" or "statement 3".
+statementName :: Statement -> String
+statementName (Premise n) = "premise " ++ show n
+statementName Conclusion = "conclusion"
+statementName (Member n) = "statement " ++ show n
+
 -- | What prints before the statement: @∴@ before the conclusion, @,@ before
 -- any other but the first.
 separatorBefore :: Statement -> Maybe String
@@ -101,19 +109,18 @@ brackets = map bracketPair [0, 1, 2]
 
 -- | Parses a task. @A ∨ B, ¬A@ is a set. @A → B, A ∴ B@ is an
 -- argument. Any spelling from "Reductio.Connective" works, and any brackets
--- at any depth.
+-- at any depth. An error names the statement and what's wrong with it.
 parseTask :: String -> Either ParseError Task
-parseTask text = do
-  tokens <- tokenize text
-  let end = length text
-  case break isConclusionSeparator tokens of
-    (before, Located offset _ : after) -> do
-      premiseFormulas <-
-        if null before then Right [] else traverse parseStatement (pieces offset before)
-      conclusionFormula <- parseStatement (end, after)
-      Right (Validity (Argument premiseFormulas conclusionFormula))
-    (_, []) -> Consistency <$> traverse parseStatement (pieces end tokens)
+parseTask text = case break isConclusionSeparator tokens of
+  (before, Located offset _ : after) -> do
+    premiseFormulas <-
+      if null before then Right [] else sequence (zipWith parseStatement (map Premise [1 ..]) (pieces offset before))
+    conclusionFormula <- parseStatement Conclusion (end, after)
+    Right (Validity (Argument premiseFormulas conclusionFormula))
+  (_, []) -> Consistency <$> sequence (zipWith parseStatement (map Member [1 ..]) (pieces end tokens))
   where
+    tokens = tokenize text
+    end = length text
     isConclusionSeparator (Located _ token) = token == ConclusionSeparatorToken
 
 data Token
@@ -124,6 +131,7 @@ data Token
   | CloseToken Char
   | StatementSeparatorToken
   | ConclusionSeparatorToken
+  | UnknownToken Char
   deriving (Eq, Show)
 
 -- | A token and its starting offset.
@@ -141,17 +149,16 @@ spellings = sortOn (\(spelling, _) -> negate (length spelling)) (connectives ++ 
         ++ [(s, ConclusionSeparatorToken) | s <- conclusionSeparator : conclusionSeparatorAlternatives]
     bracketTokens = concat [[([open], OpenToken open), ([close], CloseToken close)] | (open, close) <- brackets]
 
-tokenize :: String -> Either ParseError [Located]
+tokenize :: String -> [Located]
 tokenize = go 0
   where
-    go _ [] = Right []
+    go _ [] = []
     go offset text@(c : rest)
       | isSpace c = go (offset + 1) rest
-      | isAsciiUpper c = (Located offset (VariableToken c) :) <$> go (offset + 1) rest
+      | isAsciiUpper c = Located offset (VariableToken c) : go (offset + 1) rest
       | otherwise = case find (\(spelling, _) -> spelling `isPrefixOf` text) spellings of
-          Just (spelling, token) ->
-            (Located offset token :) <$> go (offset + length spelling) (drop (length spelling) text)
-          Nothing -> Left (ParseError offset ("Use a capital letter, a connective or a bracket here, not " ++ [c] ++ "."))
+          Just (spelling, token) -> Located offset token : go (offset + length spelling) (drop (length spelling) text)
+          Nothing -> Located offset (UnknownToken c) : go (offset + 1) rest
 
 -- | Splits at statement separators. Each piece carries the offset to blame if
 -- it is empty: the separator after it.
@@ -162,47 +169,78 @@ pieces finalOffset tokens = case break isStatementSeparator tokens of
   where
     isStatementSeparator (Located _ token) = token == StatementSeparatorToken
 
+-- | What's wrong in one statement, and the offset to select.
+data Fault = Fault Int String
+
 -- | One statement. It must use every token.
-parseStatement :: (Int, [Located]) -> Either ParseError Formula
-parseStatement (blame, tokens) = do
-  (formula, rest) <- expression blame 0 tokens
-  case rest of
-    [] -> Right formula
-    Located offset (CloseToken _) : _ -> Left (ParseError offset "Remove this bracket or open it earlier.")
-    Located offset _ : _ -> Left (ParseError offset "Add a connective here.")
+parseStatement :: Statement -> (Int, [Located]) -> Either ParseError Formula
+parseStatement statement (blame, tokens) = case parsed of
+  Left (Fault offset reason) -> Left (ParseError offset (subject ++ " is malformed: " ++ reason ++ "."))
+  Right formula -> Right formula
+  where
+    subject = case statement of
+      Conclusion -> "The conclusion"
+      _ -> capitalized (statementName statement)
+    capitalized (first : rest) = toUpper first : rest
+    capitalized [] = []
+    parsed = case mapMaybe outOfPlace tokens of
+      fault : _ -> Left fault
+      [] -> case tokens of
+        [] -> Left (Fault blame "it's empty")
+        Located start _ : _ -> do
+          (formula, rest) <- expression (Fault start "a bracket is never opened") 0 tokens -- only a ')' can stop a statement from starting
+          case rest of
+            [] -> Right formula
+            Located offset (CloseToken _) : _ -> Left (Fault offset "a bracket is never opened")
+            Located offset _ : _ -> Left (Fault offset "a connective is missing")
+
+-- | The fault in a token that can't be anywhere in a statement. A separator
+-- gets into a statement only after the conclusion's @//@.
+outOfPlace :: Located -> Maybe Fault
+outOfPlace (Located offset token) = case token of
+  UnknownToken c -> Just (Fault offset ("'" ++ [c] ++ "' isn't a capital letter, a connective or a bracket"))
+  StatementSeparatorToken -> secondStatement
+  ConclusionSeparatorToken -> secondStatement
+  _ -> Nothing
+  where
+    secondStatement = Just (Fault offset ("only one statement can follow '" ++ conclusionSeparator ++ "'"))
 
 -- | The longest leading formula whose top-level connectives have precedence
--- @loosest@ or more. Blames @blame@ if the tokens run out.
-expression :: Int -> Int -> [Located] -> Either ParseError (Formula, [Located])
-expression blame loosest tokens = do
-  (first, rest) <- operand blame tokens
+-- @loosest@ or more. Gives @missing@ if the tokens run out or start with ')'.
+expression :: Fault -> Int -> [Located] -> Either Fault (Formula, [Located])
+expression missing loosest tokens = do
+  (first, rest) <- operand missing tokens
   extend first Nothing rest
   where
     extend left previous rest = case rest of
       Located offset (BinaryToken c) : afterConnective
         | binaryPrecedence c >= loosest ->
             if previous == Just (binaryPrecedence c)
-              then Left (ParseError offset "Add brackets to show which connective is the main one.")
+              then Left (Fault offset "brackets must show which connective is the main one")
               else do
-                (right, rest') <- expression blame (binaryPrecedence c + 1) afterConnective
+                (right, rest') <- expression (missingRightSide offset (binarySymbol c)) (binaryPrecedence c + 1) afterConnective
                 extend (Binary c left right) (Just (binaryPrecedence c)) rest'
       _ -> Right (left, rest)
 
--- | A letter, a negated operand, or a bracketed formula.
-operand :: Int -> [Located] -> Either ParseError (Formula, [Located])
-operand blame tokens = case tokens of
-  Located _ (UnaryToken c) : rest -> do
-    (part, rest') <- operand blame rest
+-- | A letter, a negated operand, or a bracketed formula. Gives @missing@ if
+-- the tokens run out or start with ')'.
+operand :: Fault -> [Located] -> Either Fault (Formula, [Located])
+operand missing tokens = case tokens of
+  Located offset (UnaryToken c) : rest -> do
+    (part, rest') <- operand (missingRightSide offset (unarySymbol c)) rest
     Right (Unary c part, rest')
   Located _ (VariableToken v) : rest -> Right (Variable v, rest)
   Located offset (OpenToken open) : rest -> do
-    (inside, rest') <- expression blame 0 rest
+    (inside, rest') <- expression (Fault offset "a bracket is empty") 0 rest
     case rest' of
       Located _ (CloseToken close) : rest'' | (open, close) `elem` brackets -> Right (inside, rest'')
-      Located other _ : _ -> Left (ParseError other "Add a connective or a closing bracket here.")
-      [] -> Left (ParseError offset "Close this bracket.")
-  Located offset _ : _ -> Left (ParseError offset "Add a capital letter, ¬ or a bracket here.")
-  [] -> Left (ParseError blame "Add a formula here.")
+      Located other _ : _ -> Left (Fault other "a connective or a closing bracket is missing")
+      [] -> Left (Fault offset "a bracket is never closed")
+  Located offset (BinaryToken c) : _ -> Left (Fault offset (binarySymbol c ++ " is missing its left side"))
+  _ -> Left missing
+
+missingRightSide :: Int -> String -> Fault
+missingRightSide offset symbol = Fault offset (symbol ++ " is missing its right side")
 
 ------------------------------------------------------------------------------
 -- Printing

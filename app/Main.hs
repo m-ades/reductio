@@ -287,7 +287,7 @@ hint attributes = p_ (class_ "hint" : attributes)
 -- when empty, so screen readers announce the reason when it appears.
 parseErrorText :: Model -> View () () Model Action
 parseErrorText model =
-  p_ [id_ parseErrorId, class_ "feedback", role_ "status"] [text (maybe "" (ms . errorMessage) (parseError model))]
+  p_ [id_ parseErrorId, class_ "parse-error", role_ "status"] [text (maybe "" (ms . errorMessage) (parseError model))]
 
 parseErrorId :: MisoString
 parseErrorId = "parse-error"

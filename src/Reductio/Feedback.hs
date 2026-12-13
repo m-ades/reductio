@@ -79,11 +79,6 @@ locate problem = case problem of
 lineName :: Int -> String
 lineName line = "Line " ++ show line
 
-statementName :: Statement -> String
-statementName (Premise n) = "premise " ++ show n
-statementName Conclusion = "conclusion"
-statementName (Member n) = "statement " ++ show n
-
 truth :: Bool -> String
 truth True = "T"
 truth False = "F"
