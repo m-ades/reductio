@@ -21,6 +21,7 @@ module Reductio.Check
   , Result (..)
   , Problem (..)
   , check
+  , truthTableVerdict
   ) where
 
 import Data.List (nub, sort)
@@ -280,6 +281,15 @@ verdictProblems _ Open checks
     unclosed = [line | line <- checks, not (checkClosed line)]
     isOpen line = null (checkProblems line) && null (checkRowProblems line)
 
+-- | The verdict a full truth table gives: 'Open' when some row gives every
+-- statement its assumed value, 'Closed' when none does.
+truthTableVerdict :: Task -> Verdict
+truthTableVerdict task
+  | any meetsAssumptions (letterAssignments task) = Open
+  | otherwise = Closed
+  where
+    meetsAssumptions assignment = all (holdsUnder assignment) (assumptions task)
+
 -- | The first assignment no line covers, without the letters whose other value
 -- no line covers either. A line covers an assignment when each choice agrees
 -- with it or is forced by the assumptions and the choices that agree.
@@ -288,19 +298,26 @@ missingCase task checks = case filter uncovered assignments of
   [] -> Nothing
   gap : _ -> Just (MissingCase (foldl widen gap (taskLetters task)))
   where
-    assignments = map Map.fromList (sequence [[(letter, True), (letter, False)] | letter <- taskLetters task])
+    assignments = letterAssignments task
     uncovered assignment = not (any (covers assignment) checks)
     widen missing letter
       | all uncovered [assignment | assignment <- assignments, wider `Map.isSubmapOf` assignment] = wider
       | otherwise = missing
       where
         wider = Map.delete letter missing
-    covers assignment line = all (\choice -> holds choice || forces (Givens (assumptions task ++ agreeing)) choice) choices
+    covers assignment line = all (\choice -> holdsUnder assignment choice || forces (Givens (assumptions task ++ agreeing)) choice) choices
       where
         choices = checkChoices line
-        holds (Fact formula value) = evaluate (\letter -> Map.lookup letter assignment == Just True) formula == value
-        agreeing = filter holds choices
+        agreeing = filter (holdsUnder assignment) choices
 
 -- | The task's letters, once each, in alphabetical order.
 taskLetters :: Task -> [Char]
 taskLetters task = sort (nub [letter | (_, formula) <- statements task, letter <- variables formula])
+
+-- | Every assignment of values to the task's letters, one per truth table
+-- row: letters alphabetical, T before F.
+letterAssignments :: Task -> [Map Char Bool]
+letterAssignments task = map Map.fromList (sequence [[(letter, True), (letter, False)] | letter <- taskLetters task])
+
+holdsUnder :: Map Char Bool -> Fact -> Bool
+holdsUnder assignment (Fact formula value) = evaluate (\letter -> Map.lookup letter assignment == Just True) formula == value

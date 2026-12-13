@@ -24,6 +24,7 @@ import Miso
   , fromMisoString
   , getElementById
   , gets
+  , io
   , io_
   , jsg
   , keyboardEvents
@@ -31,6 +32,7 @@ import Miso
   , ms
   , on
   , preventDefault
+  , setField
   , setSelectionRange
   , startApp
   , text
@@ -91,6 +93,8 @@ import Reductio.Formula
   , statementSeparator
   )
 import Reductio.Layout (Cell, Column (..), columns)
+import Reductio.RandomTask (randomTask)
+import System.Random (initStdGen)
 
 -- | What the user has decided. 'view' computes the rest. Nothing derived is stored.
 data Model = Model
@@ -123,6 +127,8 @@ data Action
   = TypeTask MisoString
   | InsertSymbol MisoString
   | ConfirmTask
+  | RollDie
+  | Rolled Task -- sent by 'update' once the die has rolled
   | SelectCell Int Cell
   | CycleValue Int Cell
   | ToggleChoice Int Cell
@@ -149,6 +155,11 @@ update ConfirmTask = do
   modify (step ConfirmTask)
   failure <- gets parseError
   traverse_ (\problem -> io_ (setSelectionRange taskBoxId (errorOffset problem) (errorOffset problem + 1))) failure -- the character the error points at
+update RollDie = io (Rolled . randomTask <$> initStdGen) -- a fresh generator each roll, so the model holds only what the user did
+update (Rolled rolled) = do
+  modify (step (Rolled rolled))
+  boxText <- gets taskText
+  io_ (getElementById taskBoxId >>= \box -> setField box "value" boxText) -- the box sets only its default value, so the view can't
 update action = modify (step action)
 
 step :: Action -> Model -> Model
@@ -157,7 +168,9 @@ step action model = case action of
   InsertSymbol _ -> model
   ConfirmTask -> case parseTask (fromMisoString (taskText model)) of
     Left problem -> model {parseError = Just problem}
-    Right parsed -> model {task = parsed, parseError = Nothing, tableLines = [blankLine], verdict = Nothing, selected = Nothing}
+    Right parsed -> makeTable parsed model
+  RollDie -> model
+  Rolled rolled -> makeTable rolled model {taskText = ms (renderTask rolled)}
   SelectCell n cell -> model {selected = Just (Selection n cell)}
   CycleValue n cell -> edit n cell cycleValue model
   ToggleChoice n cell -> edit n cell toggleChoice model
@@ -182,6 +195,9 @@ typeIntoTaskBox symbol = do
 
 blankLine :: Line
 blankLine = Line Map.empty
+
+makeTable :: Task -> Model -> Model
+makeTable new model = model {task = new, parseError = Nothing, tableLines = [blankLine], verdict = Nothing, selected = Nothing}
 
 {-|
   Gives the table new lines. The verdict judged the old ones, so a real change
@@ -242,16 +258,21 @@ view model =
     ]
 
 {-|
-  The task's text box, with an arrow at its end that confirms it as Enter
-  does. The box sets only the default value: Miso's @value_@ resyncs on
-  every render and drops fast keystrokes.
+  The task's text box, with a die and an arrow at its end. The die rolls a
+  random task, and the arrow confirms the box as Enter does. The box sets
+  only the default value: Miso's @value_@ resyncs on every render and drops
+  fast keystrokes.
 -}
 taskBox :: Model -> View () () Model Action
 taskBox model =
   div_
     [class_ "task-field"]
     [ input_ boxAttributes
-    , button_ [onClick ConfirmTask, aria_ "label" "Make the table"] [text "↓"]
+    , div_
+        [class_ "task-buttons"]
+        [ button_ [class_ "die", onClick RollDie, aria_ "label" "Random task"] [text "⚄"]
+        , button_ [class_ "confirm", onClick ConfirmTask, aria_ "label" "Make the table"] [text "↓"]
+        ]
     ]
   where
     boxAttributes =

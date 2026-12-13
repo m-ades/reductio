@@ -14,7 +14,7 @@
   --gutter: 1.5rem; /* between the screen's edge and the content */
   --button-row: 31;
   --part-gap: 4.5rem; /* between the page's three parts */
-  --font: "STIX Two Text", "Noto Sans Math", "Noto Sans Symbols 2", serif; /* the Noto fonts draw the connectives, arrows, ⟨, ⟩ and ✗ that STIX lacks */
+  --font: "STIX Two Text", "Noto Sans Math", "Noto Sans Symbols 2", serif; /* the Noto fonts draw the connectives, arrows, ⟨, ⟩, ✗ and the die that STIX lacks */
 }
 html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body { margin: 0; font: 1rem/1.5 var(--font); background: var(--page); color: var(--text); }
@@ -29,11 +29,14 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .hint { margin: 0 0 .25rem; color: var(--muted); font-size: .9rem; text-wrap: pretty; }
 
 input, button { font: inherit; color: inherit; background: none; border: 0; }
-input { box-sizing: border-box; border: 1px solid var(--edge); width: 100%; padding: .45rem 3rem .45rem .8rem; font-size: 1.1rem; } /* the end padding keeps text clear of the arrow */
+input { box-sizing: border-box; border: 1px solid var(--edge); width: 100%; padding: .45rem 5.5rem .45rem .8rem; font-size: 1.1rem; } /* the end padding keeps text clear of the die and the arrow */
 input::placeholder { color: var(--hint); }
 .task-field { position: relative; margin-top: 1rem; }
-.task-field button { position: absolute; inset: .35rem .35rem .35rem auto; aspect-ratio: 1; padding: 0; background: var(--accent); color: var(--on-accent); } /* the arrow, inside the box's end */
-.task-field button::before, .task-field button::after { content: none; }
+.task-buttons { position: absolute; inset: .35rem .35rem .35rem auto; display: flex; gap: .35rem; } /* inside the box's end */
+.task-buttons button { aspect-ratio: 1; padding: 0; }
+.task-buttons button::before, .task-buttons button::after { content: none; }
+.die { font-size: 2rem; line-height: 1; color: var(--muted); }
+.confirm { background: var(--accent); color: var(--on-accent); }
 input.error { border-color: var(--problem); }
 .parse-error { margin: .375rem 0 0; color: var(--problem); font-size: .9rem; }
 button { padding: .3em .4em; cursor: pointer; transition: scale 150ms ease-out; }
@@ -68,7 +71,7 @@ button[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
   footer a:hover { text-decoration: underline; }
   td.cell:hover { background-color: color-mix(in srgb, var(--accent) 3%, transparent); }
   button:enabled:hover { color: var(--accent); }
-  .task-field button:enabled:hover { color: var(--on-accent); opacity: .85; }
+  .confirm:enabled:hover { color: var(--on-accent); opacity: .85; }
 }
 td.cell.problem, .problem td.cell { background-color: color-mix(in srgb, var(--problem) 12%, transparent); }
 td.cell.problem.chosen, .problem td.cell.chosen { color: color-mix(in srgb, var(--accent) 85%, var(--text)); }

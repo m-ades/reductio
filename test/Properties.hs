@@ -10,6 +10,8 @@ import Reductio.Connective
 import Reductio.Feedback (Location (..), describe, locate, sentence)
 import Reductio.Formula
 import Reductio.Layout
+import Reductio.RandomTask (randomTask)
+import System.Random (mkStdGen)
 import Builder
 import Notation (cellsOf, problemsOf)
 import Test.QuickCheck
@@ -24,6 +26,7 @@ properties =
   , ("an accepted open line is a real counterexample or model", acceptedOpenLinesAreReal)
   , ("a changed written cell is pointed at", changedCellIsPointedAt)
   , ("a wrong value with ✗ can't fake a closed-line verdict", crossedWrongValueIsRejected)
+  , ("random tasks are well made", randomTasksAreWellMade)
   ]
 
 printedTasksParseBack :: Property
@@ -116,6 +119,34 @@ crossedWrongValueIsRejected =
                        in counterexample (showTable table') (check table' =/= Accepted)
                     | value <- wrong
                     ]
+
+-- | Every promise in 'randomTask''s comment but the even split of verdicts,
+-- which holds by construction.
+randomTasksAreWellMade :: Property
+randomTasksAreWellMade =
+  forAll arbitrary $ \seed ->
+    let task = randomTask (mkStdGen seed)
+        formulas = map snd (statements task)
+        letters = nub [letter | formula <- formulas, Symbol _ (Just (Variable letter)) <- formulaSymbols formula]
+        statementsAsPromised = case task of
+          Validity argument -> length (premises argument) `elem` [2, 3] && trueVerdict (Consistency (premises argument)) == Open
+          Consistency members -> length members `elem` [3, 4]
+     in counterexample (renderTask task) $
+          conjoin
+            [ counterexample "statements" statementsAsPromised
+            , counterexample "letters" (letters `elem` ["AB", "ABC", "ABCD"])
+            , counterexample "columns" (length (columns task) `elem` [7 .. 12])
+            , counterexample "statements without a binary connective" (length [formula | formula <- formulas, null [c | Binary c _ _ <- subformulas formula]] <= 1)
+            , counterexample "a repeated statement" (nub formulas == formulas)
+            , counterexample "an idle part" (not (any idle (concatMap subformulas formulas)))
+            ]
+  where
+    idle formula = constant || any sameAsFormula (parts formula)
+      where
+        rows = sequence [[(letter, True), (letter, False)] | letter <- variables formula]
+        constant = length (nub [valueIn formula row | row <- rows]) == 1
+        sameAsFormula part = all (\row -> valueIn part row == valueIn formula row) rows
+    valueIn formula row = evaluate (\letter -> (letter, True) `elem` row) formula
 
 ------------------------------------------------------------------------------
 -- Generators and helpers
