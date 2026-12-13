@@ -98,6 +98,18 @@ table.accepted, .feedback.accepted { --mark: var(--accepted); }
 }
 
 @media (max-width: 40rem) {
-  main { padding-block: 3rem 1.5rem; }
-  :root { --part-gap: 3rem; }
+  :root {
+    font-size: 112.5%;
+    --button-row: 27;
+    --part-gap: 3rem;
+    --gutter: 1rem;
+    --tap: 24px;
+  }
+  main { padding-block: 4rem 1.5rem; }
+  table { font-size: 1rem; }
+  th { padding-inline: .05em; }
+  td.cell { padding: 0; min-width: max(var(--tap), 1.6em); height: max(var(--tap), 1.6em); }
+  button:not(.link) { padding: .1em .12em; min-width: var(--tap); min-height: var(--tap); white-space: nowrap; }
+  button::before { margin-inline-end: .15em; }
+  button::after { margin-inline-start: .15em; }
 }
