@@ -1,9 +1,9 @@
 {-|
   Checks an indirect truth table. Every line assumes the premises T and the
   conclusion F, or every statement T. The user works out what that forces,
-  branches where nothing more follows, and marks ✗ where a line contradicts
-  itself. An open line with every letter set shows invalid or consistent.
-  Closed lines that cover every case show valid or inconsistent.
+  tries a value where nothing more follows, and marks ✗ where a line
+  contradicts itself. An open line with every letter set shows invalid or
+  consistent. Closed lines that cover every case show valid or inconsistent.
 
   A correct table writes only forced values, puts each ✗ under a value at a
   real contradiction, and gives a verdict its lines support. Only the Tasks
@@ -12,6 +12,7 @@
 module Reductio.Check
   ( Verdict (..)
   , verdictName
+  , assumptionsName
   , Mark (..)
   , markValue
   , Entry (..)
@@ -37,7 +38,7 @@ import Reductio.Layout
 data Verdict = Closed | Open
   deriving (Eq, Show)
 
--- | A value in a cell: worked out, or chosen as a branch.
+-- | A value in a cell: worked out, or a trial value.
 data Mark = Written Bool | Chosen Bool
   deriving (Eq, Show)
 
@@ -70,7 +71,8 @@ data Problem
     NotForced Int Cell Bool
   | -- | The value contradicts what the line assumes.
     AgainstAssumption Int Cell Bool
-  | -- | The ✗ sits where the line doesn't contradict itself.
+  | -- | The ✗ sits where the line doesn't contradict itself. Reported only
+    -- if its values agree as written or nothing else on the line is wrong.
     CrossWithoutContradiction Int Cell
   | -- | The ✗ sits on a blank cell.
     CrossWithoutValue Int Cell
@@ -117,12 +119,18 @@ assumedValue (Premise _) = True
 assumedValue Conclusion = False
 assumedValue (Member _) = True
 
+-- | What every line assumes, in words that follow "set": "the premises true
+-- and the conclusion false".
+assumptionsName :: Task -> String
+assumptionsName (Validity _) = "the premises true and the conclusion false"
+assumptionsName (Consistency _) = "every statement true"
+
 -- | The verdict's name in the task.
 verdictName :: Task -> Verdict -> String
-verdictName (Validity _) Closed = "valid"
-verdictName (Validity _) Open = "invalid"
-verdictName (Consistency _) Closed = "inconsistent"
-verdictName (Consistency _) Open = "consistent"
+verdictName (Validity _) Closed = "Valid"
+verdictName (Validity _) Open = "Invalid"
+verdictName (Consistency _) Closed = "Inconsistent"
+verdictName (Consistency _) Open = "Consistent"
 
 ------------------------------------------------------------------------------
 -- Lines
@@ -135,7 +143,7 @@ data LineCheck = LineCheck
   , checkClosed :: Bool
   -- ^ Whether the line has a ✗.
   , checkChoices :: [Fact]
-  -- ^ The line's branch choices, in table order.
+  -- ^ The line's trial values, in table order.
   , checkRowProblems :: [Problem]
   -- ^ Why the line's letters aren't a row that meets its assumptions and
   -- choices. Empty if they are.
@@ -166,21 +174,50 @@ checkLine task number entries =
     -- contradiction's second side.
     guards = [Fact (cellFormula cell) value | (cell, Entry (Just (Written value)) False) <- filled]
     runs = follow (Givens givens) (Guards guards)
-    problemsOn run = concatMap (cellProblems run (marksContradiction run)) filled
+    problemsOn run = concat [cellProblems run unmarked cell ++ crossProblems cell | cell <- filled]
+      where
+        unmarked = unmarkedContradictions run
+        otherProblems = concatMap (cellProblems run unmarked) filled
+        -- A ✗ whose values clash as written is right as written. The wrong
+        -- value that made the clash is reported instead.
+        crossProblems (cell, Entry mark crossed) =
+          [ CrossWithoutContradiction number cell
+          | crossed
+          , Just value <- [markValue <$> mark]
+          , not (contradicted run cell)
+          , null otherProblems || not (clashesAsWritten cell value)
+          ]
     marksContradiction run = or [contradicted run cell | (cell, Entry _ True) <- filled]
     contradicted run cell = isJust (runContradiction (cellFormula cell) run)
-    -- Flag an unmarked contradiction only where the user wrote its second
-    -- value or put a ✗ elsewhere. An unfinished line may hide others.
-    cellProblems run marked (cell, Entry mark crossed) =
+    -- The values written at the cell's connective, and at the one it is part
+    -- of in its statement, give its formula the other value.
+    clashesAsWritten cell value = or [runContradiction formula run == Just (not value) | run <- NonEmpty.toList asWritten]
+      where
+        formula = cellFormula cell
+        asWritten = follow (Givens (Fact formula value : nearby)) (Guards [])
+        statementFormulas = maybe [] subformulas (lookup (cellStatement cell) (statements task))
+        wholes = [whole | whole <- statementFormulas, formula `elem` parts whole] -- a letter's other statements show their own clashes
+        neighbours = formula : parts formula ++ wholes ++ concatMap parts wholes
+        written = [Fact (cellFormula other) (markValue mark) | (other, Entry (Just mark) _) <- filled, other /= cell]
+        nearby = [fact | fact@(Fact near _) <- assumptions task ++ written, near `elem` neighbours]
+    {-
+      The written cells to flag when no ✗ marks a contradiction. With a ✗
+      elsewhere, every contradiction. Without one, the values written on a
+      second side, or else the values that clash as written. An unfinished
+      line may hide others in its blank cells.
+    -}
+    unmarkedContradictions run
+      | marksContradiction run = []
+      | closed = map fst contradictions
+      | null secondSides = [cell | (cell, value) <- contradictions, clashesAsWritten cell value]
+      | otherwise = secondSides
+      where
+        contradictions = [(cell, markValue mark) | (cell, Entry (Just mark) _) <- filled, contradicted run cell]
+        secondSides = [cell | (cell, value) <- contradictions, runValue (cellFormula cell) run /= Just value]
+    cellProblems run unmarked (cell, Entry mark crossed) =
       maybe [] (markProblems run cell) mark
         ++ [CrossWithoutValue number cell | crossed, isNothing mark] -- else a ✗ alone closes any line whose assumptions clash
-        ++ [CrossWithoutContradiction number cell | crossed, isJust mark, not (contradicted run cell)]
-        ++ [ UnmarkedContradiction number cell
-           | not marked
-           , Just value <- [markValue <$> mark]
-           , contradicted run cell
-           , closed || runValue (cellFormula cell) run /= Just value
-           ]
+        ++ [UnmarkedContradiction number cell | cell `elem` unmarked]
     markProblems run cell mark
       | Chosen _ <- mark, againstAssumption formula value = [AgainstAssumption number cell value] -- the assumption leaves no case to choose
       | runValue formula run == Just value = []

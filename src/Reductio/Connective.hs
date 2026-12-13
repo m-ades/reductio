@@ -22,29 +22,29 @@ data BinaryConnective = And | Or | If | Iff
 
 -- | The printed symbol.
 unarySymbol :: UnaryConnective -> String
-unarySymbol Not = "~"
+unarySymbol Not = "¬"
 
 -- | The printed symbol.
 binarySymbol :: BinaryConnective -> String
-binarySymbol And = "•"
+binarySymbol And = "∧"
 binarySymbol Or = "∨"
-binarySymbol If = "⊃"
-binarySymbol Iff = "≡"
+binarySymbol If = "→"
+binarySymbol Iff = "↔"
 
 -- | Other spellings the parser accepts.
 unaryAlternatives :: UnaryConnective -> [String]
-unaryAlternatives Not = ["¬", "-"]
+unaryAlternatives Not = ["-"]
 
 -- | Other spellings the parser accepts. Letters are upper case, so @v@ can
 -- only mean or.
 binaryAlternatives :: BinaryConnective -> [String]
-binaryAlternatives And = ["·", "∙", ".", "&", "∧", "^", "/\\"]
+binaryAlternatives And = ["&", "^", "/\\"]
 binaryAlternatives Or = ["v", "|", "\\/"]
-binaryAlternatives If = [">", "->", "→", "=>"]
-binaryAlternatives Iff = ["<->", "↔", "<=>", "="]
+binaryAlternatives If = ["->", "=>"]
+binaryAlternatives Iff = ["<->", "<=>"]
 
 -- | Higher binds tighter. A binary part of equal precedence needs brackets.
--- Hurley gives all binary connectives one precedence. Negation binds tightest.
+-- All binary connectives share one precedence. Negation binds tightest.
 binaryPrecedence :: BinaryConnective -> Int
 binaryPrecedence _ = 1
 

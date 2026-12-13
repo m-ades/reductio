@@ -3,10 +3,11 @@
 module Properties (properties) where
 
 import Data.List (nub)
+import Data.Maybe (maybeToList)
 import qualified Data.Map.Strict as Map
 import Reductio.Check
 import Reductio.Connective
-import Reductio.Feedback (Location (..), describe, locate)
+import Reductio.Feedback (Location (..), describe, locate, sentence)
 import Reductio.Formula
 import Reductio.Layout
 import Builder
@@ -208,13 +209,14 @@ pointsAt number cell problem = locate problem == InCell number cell
 showTable :: Attempt -> String
 showTable table =
   unlines $
-    [ unwords [symbolOf column | column <- columns task] ++ "   (" ++ show (attemptVerdict table) ++ ")"
-    ]
-      ++ [unwords [tokenFor line column | column <- columns task] | line <- attemptLines table]
-      ++ map (("  " ++) . describe) (problemsOf (check table))
+    [row pad (pad . columnText) ++ "   (" ++ show (attemptVerdict table) ++ ")"]
+      ++ [row (const (pad "")) (tokenFor line) | line <- attemptLines table]
+      ++ map (("  " ++) . sentence . describe task) (problemsOf (check table))
   where
     task = attemptTask table
-    symbolOf column = pad (columnText column)
+    -- A separator gets a slot of its own: its text in the header, blank in a line.
+    row separatorSlot columnSlot =
+      unwords (concat [map separatorSlot (maybeToList (columnSeparator column)) ++ [columnSlot column] | column <- columns task])
     tokenFor (Line entries) column = pad $ case columnCell column >>= (`Map.lookup` entries) of
       Nothing -> if columnCell column == Nothing then " " else "."
       Just (Entry mark crossed) -> maybe "." markToken mark ++ (if crossed then "x" else "")

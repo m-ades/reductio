@@ -4,34 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reductio</title>
-<style>
-  :root { color-scheme: light dark; --problem: #d33; --accepted: #2a2; }
-  body {
-    margin: 0; min-height: 100vh; display: grid; place-items: center;
-    font: 1.4rem/1.5 "STIX Two Math", "Cambria Math", "Latin Modern Math", Georgia, serif;
-    background: Canvas; color: CanvasText;
-  }
-  table { border-collapse: collapse; }
-  th { font-weight: normal; padding: 0 .15em; cursor: text; }
-  td { min-width: 1em; height: 1.6em; padding: 0 .15em; text-align: center; user-select: none; }
-  th, td { border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); }
-  thead th { border-bottom: 2px solid CanvasText; }
-  /* The verdict column sits outside the grid. */
-  th.verdict, tr > td:last-child, th:has(> input) { border: 0; }
-  td.cell { cursor: pointer; }
-  td.cell:hover, td.cell:focus { background: color-mix(in srgb, CanvasText 10%, transparent); outline: none; }
-  td.chosen { text-decoration: underline; text-underline-offset: .2em; }
-  td.crossed::after { content: "✗"; font-size: .7em; vertical-align: super; }
-  th.verdict { padding-left: .6em; border: 0; cursor: pointer; }
-  .problem { background: color-mix(in srgb, var(--problem) 25%, transparent); }
-  table.accepted { outline: 2px solid var(--accepted); outline-offset: .4em; }
-  caption { caption-side: bottom; padding-top: .8em; font-size: .7rem; text-align: left; white-space: pre-line; color: var(--problem); }
-  caption:empty { padding: 0; }
-  input { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid; outline: none; width: 22ch; text-align: center; }
-  input.error { border-color: var(--problem); }
-</style>
-</head>
-<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&text=%E2%88%A7%E2%88%A8%E2%86%92%E2%86%94%E2%86%93%E2%9F%A8%E2%9F%A9%E2%9C%97&display=swap">
+<link rel="stylesheet" href="style.css">
 <script type="module">
   import { WASI, OpenFile, File, ConsoleStdout } from "./vendor/browser_wasi_shim/index.js";
   import jsffi from "./ghc_wasm_jsffi.js";
@@ -50,5 +25,5 @@
   wasi.initialize(instance);
   await instance.exports.hs_start();
 </script>
-</body>
+</head>
 </html>

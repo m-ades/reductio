@@ -1,0 +1,115 @@
+:root {
+  font-size: 123.75%;
+  color-scheme: light dark;
+  --page: light-dark(#fafafa, #121212);
+  --text: light-dark(#333, #cfcfcf);
+  --muted: light-dark(#5d5d5d, #a3a3a3);
+  --hint: light-dark(#6f6f6f, #898989);
+  --edge: light-dark(#8d8d8d, #676767);
+  --accent: light-dark(#525df6, #889cff);
+  --on-accent: light-dark(#fff, #121212);
+  --problem: light-dark(#d42325, #f0574e);
+  --accepted: light-dark(#2d9e3b, #5bc663);
+  --column: 32rem;
+  --gutter: 1.5rem; /* between the screen's edge and the content */
+  --button-row: 31;
+  --part-gap: 4.5rem; /* between the page's three parts */
+  --font: "STIX Two Text", "Noto Sans Math", "Noto Sans Symbols 2", serif; /* the Noto fonts draw the connectives, arrows, ⟨, ⟩ and ✗ that STIX lacks */
+}
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body { margin: 0; font: 1rem/1.5 var(--font); background: var(--page); color: var(--text); }
+body > div { display: flex; flex-direction: column; min-height: 100dvh; container-type: inline-size; } /* the page Miso draws. The flex keeps the footer at the bottom of a short page. The container gives the table the screen's width in cqw */
+footer { margin-top: auto; padding: var(--gutter); font-size: .85rem; }
+footer a { color: inherit; text-decoration: none; }
+main { width: min(var(--column), 100% - 2 * var(--gutter)); margin: 0 auto; padding: 6rem 0 4rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label, h2, legend { display: block; margin: 0 0 .375rem; padding: 0; font-size: inherit; font-weight: 700; }
+h2, .verdict { margin-top: var(--part-gap); }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.hint { margin: 0 0 .25rem; color: var(--muted); font-size: .9rem; text-wrap: pretty; }
+
+input, button { font: inherit; color: inherit; background: none; border: 0; }
+input { box-sizing: border-box; border: 1px solid var(--edge); width: 100%; padding: .45rem 3rem .45rem .8rem; font-size: 1.1rem; } /* the end padding keeps text clear of the arrow */
+input::placeholder { color: var(--hint); }
+.task-field { position: relative; margin-top: 1rem; }
+.task-field button { position: absolute; inset: .35rem .35rem .35rem auto; aspect-ratio: 1; padding: 0; background: var(--accent); color: var(--on-accent); } /* the arrow, inside the box's end */
+.task-field button::before, .task-field button::after { content: none; }
+input.error { border-color: var(--problem); }
+.parse-error { margin: .375rem 0 0; color: var(--problem); font-size: .9rem; }
+button { padding: .3em .4em; cursor: pointer; transition: scale 150ms ease-out; }
+button::before { content: "⟨" / ""; margin-inline-end: .35em; opacity: .5; } /* a grey bracket that follows the label's color; the empty text keeps screen readers from reading it */
+button::after { content: "⟩" / ""; margin-inline-start: .35em; opacity: .5; }
+button:enabled:active { scale: .96; }
+button:disabled { opacity: .45; cursor: default; }
+.connectives { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: 1rem; }
+
+.sheet {
+  overflow-x: auto; margin-top: 1.5rem; padding: .5rem var(--gutter);
+  margin-inline: calc(-1 * var(--gutter)) calc(50% - 50cqw); /* runs from the gutter before the column to the screen's end. The padding keeps the table in line with the text and lets the last column scroll clear of the fade */
+  mask-image: linear-gradient(to left, transparent, #000 var(--gutter)); /* fades the edge */
+}
+table { border-spacing: 0; font-size: 1.2rem; }
+th, td { padding: .1em .3em; min-width: 1.2em; height: 1.8em; text-align: center; }
+thead th { font-weight: normal; font-style: italic; }
+.statement-start { border-inline-start: 1px solid var(--edge); }
+td.cell { font-size: .85em; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+td.blank::before { content: "·"; color: var(--hint); } /* shows where a value can go */
+td.chosen { color: var(--accent); text-decoration: underline 2px; text-underline-offset: .25em; }
+td.crossed::after { content: "✗"; display: inline-block; margin-inline-start: .1em; font-size: .8em; vertical-align: super; } /* inline-block keeps a trial value's underline off the ✗ */
+
+.table-buttons { display: flex; gap: .375em; margin-top: .25rem; font-size: min(1rem, (100cqw - 2 * var(--gutter)) / var(--button-row)); }
+button.link { padding: 0; text-decoration: underline 1px; text-underline-offset: .2em; } /* a show/hide link inside a sentence */
+button.link::before, button.link::after { content: none; }
+button.link[aria-expanded="true"] { color: var(--text); text-decoration-thickness: 2px; }
+.verdict button + button { margin-inline-start: .375rem; }
+button[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
+
+@media (hover: hover) {
+  footer a:hover { text-decoration: underline; }
+  td.cell:hover { background-color: color-mix(in srgb, var(--accent) 3%, transparent); }
+  button:enabled:hover { color: var(--accent); }
+  .task-field button:enabled:hover { color: var(--on-accent); opacity: .85; }
+}
+td.cell.problem, .problem td.cell { background-color: color-mix(in srgb, var(--problem) 12%, transparent); }
+td.cell.problem.chosen, .problem td.cell.chosen { color: color-mix(in srgb, var(--accent) 85%, var(--text)); }
+button.problem { color: var(--problem); }
+
+/*
+  Marks a problem, the feedback, an accepted table or the selected cell with two corners: top left and bottom right.
+  A row's corners land in its first and last cells, since a row's background spans the whole row.
+*/
+.feedback:not(:empty), td.cell.problem, tr.problem, table.accepted, td.cell.selected {
+  --mark: var(--problem); --arm: .55em;
+  background-image: linear-gradient(var(--mark) 0 0), linear-gradient(var(--mark) 0 0), linear-gradient(var(--mark) 0 0), linear-gradient(var(--mark) 0 0);
+  background-position: top left, top left, bottom right, bottom right;
+  background-size: var(--arm) 2px, 2px var(--arm), var(--arm) 2px, 2px var(--arm);
+  background-repeat: no-repeat;
+}
+td.cell.selected { --mark: var(--accent); outline: none; } /* the corners stand in for the focus ring, since tabbing to a cell selects it */
+table.accepted, .feedback.accepted { --mark: var(--accepted); }
+
+.feedback { width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0; white-space: pre-line; text-wrap: pretty; font-size: .9rem; }
+.feedback:not(:empty) { margin-top: 1rem; padding: .6rem .9rem; }
+.feedback strong { color: var(--problem); } /* where each problem is */
+
+@media (forced-colors: active) {
+  button[aria-pressed="true"] { color: Highlight; }
+  td.cell.selected { outline: 2px solid Highlight; }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    font-size: 112.5%;
+    --button-row: 27;
+    --part-gap: 3rem;
+    --gutter: 1rem;
+    --tap: 24px;
+  }
+  main { padding-block: 4rem 1.5rem; }
+  table { font-size: 1rem; }
+  th { padding-inline: .05em; }
+  td.cell { padding: 0; min-width: max(var(--tap), 1.6em); height: max(var(--tap), 1.6em); }
+  button:not(.link) { padding: .1em .12em; min-width: var(--tap); min-height: var(--tap); white-space: nowrap; }
+  button::before { margin-inline-end: .15em; }
+  button::after { margin-inline-start: .15em; }
+}

@@ -3,7 +3,7 @@ module Main (main) where
 import Control.Monad (unless)
 import qualified Data.List.NonEmpty as NonEmpty
 import Reductio.Check
-import Reductio.Feedback (describe)
+import Reductio.Feedback (describe, sentence)
 import System.Exit (exitFailure)
 import Cases
 import Properties (properties)
@@ -30,10 +30,11 @@ runCase (name, attempt, expectation) = do
         (Accept, Accepted) -> True
         (Reject, Rejected _) -> True
         (RejectWith wanted, Rejected found) -> all (`elem` NonEmpty.toList found) wanted
+        (RejectExactly wanted, Rejected found) -> NonEmpty.toList found == wanted
         _ -> False
   unless ok $ do
     putStrLn ("FAIL: " ++ name)
     case result of
       Accepted -> putStrLn "  accepted"
-      Rejected problems -> mapM_ (putStrLn . ("  " ++) . describe) (NonEmpty.toList problems)
+      Rejected problems -> mapM_ (putStrLn . ("  " ++) . sentence . describe (attemptTask attempt)) (NonEmpty.toList problems)
   pure ok

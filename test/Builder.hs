@@ -17,12 +17,12 @@ import Reductio.Formula
 import Reductio.Layout
 import Notation (cellsOf)
 
--- | What a line branches on when nothing is forced.
+-- | What a line tries a value for when nothing is forced.
 data Strategy
   = -- | The first unset letter, alphabetically.
-    BranchOnLetters
+    TryFirstLetter
   | -- | The first unset formula, in printed order.
-    BranchOnFirstUnknown
+    TryFirstUnknown
   deriving (Eq, Show, Enum, Bounded)
 
 -- | A correct table: every line if all close, else lines through the first open one.
@@ -76,8 +76,8 @@ explore strategy task choices = case clashingGiven of
     printed = nub [cellFormula cell | cell <- cellsOf task]
     compounds = [formula | formula <- printed, not (isVariable formula)]
     nextUnknown known = case strategy of
-      BranchOnLetters -> listToMaybe [Variable v | v <- lettersOf task, Map.notMember (Variable v) known]
-      BranchOnFirstUnknown -> listToMaybe [formula | formula <- printed, Map.notMember formula known]
+      TryFirstLetter -> listToMaybe [Variable v | v <- lettersOf task, Map.notMember (Variable v) known]
+      TryFirstUnknown -> listToMaybe [formula | formula <- printed, Map.notMember formula known]
 
 isVariable :: Formula -> Bool
 isVariable (Variable _) = True
