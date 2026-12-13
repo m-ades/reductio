@@ -6,4 +6,4 @@ executable reductio-ui
   main-is:          Main.hs
   default-language: Haskell2010
   ghc-options:      -Wall -no-hs-main -optl-mexec-model=reactor "-optl-Wl,--export=hs_start"
-  build-depends:    base, containers, miso ^>=1.14.0, reductio
+  build-depends:    base, containers, miso ^>=1.14.0, random, reductio
