@@ -7,7 +7,7 @@ import Data.Foldable (traverse_)
 import Data.List (intercalate, intersperse)
 import Data.List.NonEmpty (toList)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Miso
   ( Attribute
   , Decoder
@@ -21,6 +21,7 @@ import Miso
   , callFunction
   , component
   , defaultEvents
+  , focus
   , fromMisoString
   , getElementById
   , gets
@@ -130,6 +131,7 @@ data Action
   | RollDie
   | Rolled Task -- sent by 'update' once the die has rolled
   | SelectCell Int Cell
+  | FocusCell Int Cell -- an arrow key's target, which focusing selects
   | CycleValue Int Cell
   | ToggleChoice Int Cell
   | ToggleCross Int Cell
@@ -155,6 +157,9 @@ update ConfirmTask = do
   modify (step ConfirmTask)
   failure <- gets parseError
   traverse_ (\problem -> io_ (setSelectionRange taskBoxId (errorOffset problem) (errorOffset problem + 1))) failure -- the character the error points at
+update (FocusCell n cell) = do
+  targetId <- gets (\model -> cellId model n cell)
+  io_ (focus targetId)
 update RollDie = io (Rolled . randomTask <$> initStdGen) -- a fresh generator each roll, so the model holds only what the user did
 update (Rolled rolled) = do
   modify (step (Rolled rolled))
@@ -172,6 +177,7 @@ step action model = case action of
   RollDie -> model
   Rolled rolled -> makeTable rolled model {taskText = ms (renderTask rolled)}
   SelectCell n cell -> model {selected = Just (Selection n cell)}
+  FocusCell _ _ -> model
   CycleValue n cell -> edit n cell cycleValue model
   ToggleChoice n cell -> edit n cell toggleChoice model
   ToggleCross n cell -> edit n cell toggleCross model
@@ -415,11 +421,12 @@ worksheet model =
          in td_
               ( [ classes_ (["cell"] ++ statementEdge column ++ ["selected" | selected model == Just (Selection n cell)] ++ ["blank" | isNothing (entryMark entry)] ++ ["chosen" | isChosen entry] ++ ["crossed" | entryCrossed entry] ++ problemClass place)
                 , tabindex_ "0"
+                , id_ (cellId model n cell)
                 , aria_ "label" (ms (cellName n cell ++ ": " ++ spoken entry))
                 , onFocus (SelectCell n cell)
                 , on "click" shiftKeyDecoder (\shift _ _ -> if shift then ToggleChoice n cell else CycleValue n cell)
                 , onContextMenuWithOptions preventDefault (ToggleCross n cell)
-                , onKeyDownWithInfo (keyAction n cell)
+                , onKeyDownWithInfo (keyAction model n cell)
                 ]
                   ++ tooltip place
               )
@@ -450,14 +457,28 @@ spoken entry@(Entry mark crossed) =
 shiftKeyDecoder :: Decoder Bool
 shiftKeyDecoder = at [] (withObject "event" (\event -> event .: "shiftKey"))
 
-keyAction :: Int -> Cell -> KeyInfo -> Action
-keyAction n cell info
+keyAction :: Model -> Int -> Cell -> KeyInfo -> Action
+keyAction model n cell info
   | ctrlKey info || metaKey info || altKey info = NoOp -- the browser's shortcuts
   | otherwise = case keyCode info of
       KeyCode 84 -> SetValue n cell (Just True) -- T
       KeyCode 70 -> SetValue n cell (Just False) -- F
-      KeyCode 67 -> ToggleChoice n cell -- C
       KeyCode 88 -> ToggleCross n cell -- X
       KeyCode 8 -> SetValue n cell Nothing -- Backspace
       KeyCode 46 -> SetValue n cell Nothing -- Delete
+      KeyCode 13 -> CycleValue n cell -- Enter
+      KeyCode 37 -> maybe NoOp (FocusCell n) (listToMaybe (reverse before)) -- Left
+      KeyCode 39 -> maybe NoOp (FocusCell n) (listToMaybe (drop 1 after)) -- Right
+      KeyCode 38 -> if n > 1 then FocusCell (n - 1) cell else NoOp -- Up
+      KeyCode 40 -> if n < length (tableLines model) then FocusCell (n + 1) cell else NoOp -- Down
       _ -> NoOp
+  where
+    (before, after) = break (== cell) (taskCells model)
+
+-- | The task's cells in printed order.
+taskCells :: Model -> [Cell]
+taskCells model = mapMaybe columnCell (columns (task model))
+
+-- | The id of a cell's element, which an arrow key focuses.
+cellId :: Model -> Int -> Cell -> MisoString
+cellId model n cell = ms ("cell-" ++ show n ++ "-" ++ show (length (takeWhile (/= cell) (taskCells model))))
